@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>校园周边 · 商家地图</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', 'PingFang SC', Roboto, sans-serif; }
+        body { background: #f0f4f8; padding: 10px; min-height: 100vh; display: flex; justify-content: center; }
+        .container { max-width: 800px; width: 100%; background: #ffffff; border-radius: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.1); overflow: hidden; display: flex; flex-direction: column; }
+        .header { padding: 14px 16px; background: linear-gradient(135deg, #2b5a8c, #1a3e5e); color: white; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+        .header h1 { font-size: 18px; font-weight: 600; }
+        .header h1 small { font-size: 12px; font-weight: 400; opacity: 0.85; margin-left: 6px; }
+        .header .actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+        .header .btn { background: rgba(255,255,255,0.18); border: none; color: white; padding: 4px 14px; border-radius: 40px; font-size: 12px; cursor: pointer; transition: 0.2s; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+        .header .btn:hover { background: rgba(255,255,255,0.3); }
+        .header .badge { background: rgba(255,255,255,0.2); padding: 2px 12px; border-radius: 40px; font-size: 12px; white-space: nowrap; }
+        .search-bar { display: flex; gap: 6px; padding: 8px 16px; background: #fafcfe; border-bottom: 1px solid #e9edf2; align-items: center; flex-wrap: wrap; }
+        .search-bar input { flex: 1; min-width: 140px; padding: 6px 12px; border: 1px solid #dce3ec; border-radius: 20px; font-size: 13px; outline: none; }
+        .search-bar input:focus { border-color: #2b5a8c; }
+        .search-bar .btn-search { background: #2b5a8c; border: none; color: white; padding: 4px 16px; border-radius: 40px; font-size: 13px; cursor: pointer; }
+        .search-bar .btn-search:hover { background: #1a3e5e; }
+        .filter-group { display: flex; gap: 4px; flex-wrap: wrap; padding: 6px 16px 0; background: #fafcfe; }
+        .filter-btn { background: rgba(43,90,140,0.08); border: none; color: #1a3e5e; padding: 3px 14px; border-radius: 40px; font-size: 12px; cursor: pointer; transition: 0.2s; margin-bottom: 6px; }
+        .filter-btn.active { background: #2b5a8c; color: white; font-weight: 600; }
+        .filter-btn:hover { background: #2b5a8c; color: white; }
+        .map-wrapper { position: relative; height: 380px; padding: 10px 10px 0 10px; }
+        #mapContainer { width: 100%; height: 100%; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+        .legend { position: absolute; bottom: 18px; left: 22px; background: rgba(255,255,255,0.92); padding: 2px 12px; border-radius: 40px; font-size: 11px; color: #1a3e5e; box-shadow: 0 2px 6px rgba(0,0,0,0.06); pointer-events: none; }
+        .sidebar { padding: 12px 16px; background: #fafcfe; border-top: 1px solid #e9edf2; max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; }
+        .sidebar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .sidebar-header h2 { font-size: 16px; font-weight: 600; color: #1a3e5e; }
+        .sidebar-header span { background: #2b5a8c; color: white; border-radius: 40px; padding: 0 10px; font-size: 12px; line-height: 24px; }
+        .merchant-item { background: white; border-radius: 12px; padding: 10px 14px; margin-bottom: 8px; border: 1px solid #eef2f7; transition: all 0.2s; cursor: pointer; }
+        .merchant-item.active { border-color: #2b5a8c; background: #f2f8ff; box-shadow: 0 2px 8px rgba(43,90,140,0.12); }
+        .merchant-item .name { font-weight: 600; color: #1a2e44; font-size: 15px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .merchant-item .tag { background: #eef4fa; color: #2b5a8c; font-size: 11px; padding: 0 10px; border-radius: 40px; line-height: 20px; }
+        .merchant-item .desc { font-size: 13px; color: #5e6f82; margin-top: 2px; }
+        .merchant-item .phone { font-size: 12px; color: #8a9aa8; margin-top: 2px; }
+        .merchant-item .actions { margin-top: 6px; display: flex; gap: 8px; flex-wrap: wrap; }
+        .merchant-item .btn-sm { background: #2b5a8c; border: none; color: white; padding: 3px 14px; border-radius: 40px; font-size: 11px; cursor: pointer; transition: 0.2s; }
+        .merchant-item .btn-sm.danger { background: #c0392b; }
+        .merchant-item .btn-sm:hover { opacity: 0.85; }
+        .merchant-item .btn-sm.admin { background: #f57c00; }
+        footer { padding: 10px 16px; background: #f8fafc; border-top: 1px solid #e9edf2; font-size: 11px; color: #6b7d8e; text-align: center; }
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center; z-index: 1000; padding: 20px; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+        .modal-overlay.show { opacity: 1; pointer-events: auto; }
+        .modal { background: white; border-radius: 20px; max-width: 400px; width: 100%; padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); max-height: 90vh; overflow-y: auto; }
+        .modal h3 { color: #1a3e5e; margin-bottom: 16px; }
+        .modal .form-group { margin-bottom: 12px; }
+        .modal .form-group label { display: block; font-size: 13px; font-weight: 500; color: #1a2e44; margin-bottom: 2px; }
+        .modal .form-group input, .modal .form-group select { width: 100%; padding: 8px 12px; border: 1px solid #dce3ec; border-radius: 8px; font-size: 14px; }
+        .modal .form-actions { display: flex; gap: 10px; margin-top: 16px; justify-content: flex-end; flex-wrap: wrap; }
+        .modal .form-actions .btn { padding: 8px 20px; border: none; border-radius: 40px; font-size: 14px; cursor: pointer; }
+        .modal .form-actions .btn-primary { background: #2b5a8c; color: white; }
+        .modal .form-actions .btn-secondary { background: #ecf0f1; color: #1a2e44; }
+        .modal .form-actions .btn-danger { background: #c0392b; color: white; }
+        .poi-marker { background: #9c27b0 !important; }
+        .status-bar { padding: 4px 16px; background: #fff3cd; font-size: 12px; color: #856404; display: none; border-bottom: 1px solid #ffc107; }
+        .status-bar.show { display: block; }
+        .status-bar.error { background: #f8d7da; color: #721c24; border-bottom-color: #dc3545; }
+        .status-bar.success { background: #d4edda; color: #155724; border-bottom-color: #28a745; }
+        .admin-password-box { display: none; padding: 8px 16px; background: #e8f5e9; border-bottom: 1px solid #a5d6a7; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .admin-password-box.show { display: flex; }
+        .admin-password-box input { flex: 1; min-width: 120px; padding: 4px 10px; border: 1px solid #a5d6a7; border-radius: 16px; font-size: 12px; outline: none; }
+        .admin-password-box .btn-confirm { background: #2b5a8c; border: none; color: white; padding: 3px 14px; border-radius: 40px; font-size: 12px; cursor: pointer; }
+        .admin-password-box .btn-confirm:hover { background: #1a3e5e; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>📍 校园周边 <small>· 导航</small></h1>
+        <div class="actions">
+            <button class="btn" id="locateBtn">📍 定位</button>
+            <button class="btn" id="manageBtn">⚙️ 管理</button>
+            <span class="badge">🤝 <span id="merchantCount">0</span></span>
+        </div>
+    </div>
+
+    <div class="admin-password-box" id="adminBox">
+        <span style="font-size:12px;color:#1a3e5e;">🔑 管理员验证</span>
+        <input type="password" id="adminPwd" placeholder="请输入密码" />
+        <button class="btn-confirm" id="adminPwdBtn">确认</button>
+        <button class="btn-confirm" style="background:#888;" id="adminCancelBtn">取消</button>
+    </div>
+
+    <div class="status-bar" id="statusBar">⏳ 加载数据...</div>
+
+    <div class="search-bar">
+        <input type="text" id="searchInput" placeholder="搜索附近商户 (如：咖啡、食堂)" />
+        <button class="btn-search" id="searchBtn">🔍 搜索</button>
+        <button class="btn-search" style="background:#888;" id="clearSearchBtn">✕ 清除</button>
+    </div>
+
+    <div class="filter-group">
+        <button class="filter-btn active" data-category="all">全部</button>
+        <button class="filter-btn" data-category="餐饮">🍴 餐饮</button>
+        <button class="filter-btn" data-category="生活服务">🛍️ 生活</button>
+        <button class="filter-btn" data-category="休闲娱乐">🎮 娱乐</button>
+    </div>
+
+    <div class="map-wrapper">
+        <div id="mapContainer"></div>
+        <div class="legend">🟢 餐饮 · 🟠 生活 · 🔵 休闲 · 🟣 搜索结果</div>
+    </div>
+
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2>📋 合作商户</h2>
+            <span id="sidebarCount">0</span>
+        </div>
+        <div id="merchantList"></div>
+    </div>
+
+    <footer>点击商户查看详情 · 导航按钮规划路线</footer>
+</div>
+
+<!-- 管理弹窗 -->
+<div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+        <h3 id="modalTitle">添加商户</h3>
+        <div class="form-group"><label>名称 *</label><input type="text" id="formName" placeholder="如：好再来食堂"></div>
+        <div class="form-group"><label>分类 *</label><select id="formCategory"><option value="餐饮">餐饮</option><option value="生活服务">生活服务</option><option value="休闲娱乐">休闲娱乐</option></select></div>
+        <div class="form-group"><label>标签（如 🍜 中餐）</label><input type="text" id="formTag" placeholder="🍜 中餐"></div>
+        <div class="form-group"><label>经度 *（高德坐标）</label><input type="text" id="formLng" placeholder="116.397428"></div>
+        <div class="form-group"><label>纬度 *（高德坐标）</label><input type="text" id="formLat" placeholder="39.90923"></div>
+        <div class="form-group"><label>优惠描述</label><input type="text" id="formDesc" placeholder="新生8折"></div>
+        <div class="form-group"><label>电话</label><input type="text" id="formPhone" placeholder="138-0001-1234"></div>
+        <div class="form-actions">
+            <button class="btn btn-secondary" id="modalCancel">取消</button>
+            <button class="btn btn-danger" id="modalDelete" style="display:none;">删除</button>
+            <button class="btn btn-primary" id="modalSave">保存</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ============================================================
+    // 高德地图配置（你的Key）
+    // ============================================================
+    const MAP_KEY = 'ae592d71109d7b025e3e2b00008b71ac';
+    const SECURITY_CODE = '';
+    const CENTER = [116.397428, 39.90923];
+    const ADMIN_PASSWORD = 'admin123';  // 管理密码，自行修改
+
+    // ============================================================
+    // 数据管理（localStorage）
+    // ============================================================
+    const STORAGE_KEY = 'campus_merchants';
+    const DEFAULT_MERCHANTS = [
+        { id: 1, name: '好再来食堂', category: '餐饮', tag: '🍜 中餐', lng: 116.397428, lat: 39.90923, desc: '新生持地图享 8 折优惠', phone: '138-0001-1234', color: '#2e7d32' },
+        { id: 2, name: '书语咖啡', category: '餐饮', tag: '☕ 咖啡·简餐', lng: 116.400123, lat: 39.908567, desc: '买一送一 (限美式)', phone: '138-0002-5678', color: '#2e7d32' },
+        { id: 3, name: '校园超市', category: '生活服务', tag: '🛒 便利店', lng: 116.395678, lat: 39.911234, desc: '满 30 减 5 元', phone: '138-0003-9012', color: '#e65100' },
+        { id: 4, name: '文印中心', category: '生活服务', tag: '🖨️ 打印·复印', lng: 116.402345, lat: 39.910123, desc: '黑白打印 0.1 元/页', phone: '138-0004-3456', color: '#e65100' },
+        { id: 5, name: '运动公园', category: '休闲娱乐', tag: '🏸 羽毛球', lng: 116.398901, lat: 39.912456, desc: '学生卡 5 折订场', phone: '138-0005-7890', color: '#0d47a1' },
+        { id: 6, name: '影音空间', category: '休闲娱乐', tag: '🎬 私人影院', lng: 116.394567, lat: 39.907890, desc: '两人同行一人免单', phone: '138-0006-2345', color: '#0d47a1' },
+        { id: 7, name: '理发造型', category: '生活服务', tag: '💇 理发', lng: 116.401234, lat: 39.913456, desc: '洗剪吹 25 元 (原价 35)', phone: '138-0007-6789', color: '#e65100' },
+        { id: 8, name: '水果工坊', category: '餐饮', tag: '🍎 鲜果切', lng: 116.396789, lat: 39.908012, desc: '第二份半价', phone: '138-0008-0123', color: '#2e7d32' }
+    ];
+
+    function loadData() {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+            try { return JSON.parse(stored); } catch(e) { return DEFAULT_MERCHANTS; }
+        } else {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_MERCHANTS));
+            return DEFAULT_MERCHANTS;
+        }
+    }
+    function saveData(data) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    let merchants = loadData();
+    let currentEditId = null;
+    let isAdmin = false;
+    let map, infoWindow, markerMap = new Map(), allMarkers = [];
+    let userMarker, userCircle;
+    let geolocationControl;
+    let searchMarkers = [];
+    let searchInfoWindow;
+    let currentCategory = 'all';
+
+    // ============================================================
+    // 辅助函数
+    // ============================================================
+    function getColorByCategory(cat) {
+        const map = { '餐饮': '#2e7d32', '生活服务': '#e65100', '休闲娱乐': '#0d47a1' };
+        return map[cat] || '#888';
+    }
+    function navigateTo(lng, lat, name) {
+        window.open(`https://uri.amap.com/navigation?to=${lng},${lat},${encodeURIComponent(name)}&mode=walk&coordinate=gaode`, '_blank');
+    }
+    function showStatus(msg, type) {
+        const bar = document.getElementById('statusBar');
+        bar.textContent = msg;
+        bar.className = 'status-bar show';
+        if (type === 'error') bar.classList.add('error');
+        else if (type === 'success') bar.classList.add('success');
+        setTimeout(() => {
+            bar.classList.remove('show', 'error', 'success');
+        }, 4000);
+    }
+    function updateCounts() {
+        const c = merchants.length;
+        document.getElementById('merchantCount').textContent = c;
+        document.getElementById('sidebarCount').textContent = c;
+    }
+
+    // ============================================================
+    // 渲染侧栏
+    // ============================================================
+    function renderSidebar(data) {
+        const container = document.getElementById('merchantList');
+        container.innerHTML = '';
+        data.forEach(m => {
+            const div = document.createElement('div');
+            div.className = 'merchant-item';
+            div.dataset.id = m.id;
+            div.innerHTML = `
+                <div class="name">${m.name} <span class="tag">${m.tag||''}</span></div>
+                <div class="desc">${m.desc||''}</div>
+                <div class="phone">📞 ${m.phone||''}</div>
+                <div class="actions">
+                    <button class="btn-sm" onclick="event.stopPropagation(); navigateTo(${m.lng},${m.lat},'${m.name}')">🚗 导航</button>
+                    ${isAdmin ? `<button class="btn-sm admin" onclick="event.stopPropagation(); openEdit(${m.id})">✏️ 编辑</button>` : ''}
+                    ${isAdmin ? `<button class="btn-sm danger" onclick="event.stopPropagation(); deleteMerchant(${m.id})">🗑️</button>` : ''}
+                </div>
+            `;
+            div.addEventListener('click', function() {
+                const id = parseInt(this.dataset.id);
+                const marker = markerMap.get(id);
+                if (marker) { map.setCenter(marker.getPosition()); marker.emit('click', { target: marker }); highlightSidebar(id); }
+            });
+            container.appendChild(div);
+        });
+        updateCounts();
+    }
+
+    function highlightSidebar(id) {
+        document.querySelectorAll('.merchant-item').forEach(el=>el.classList.remove('active'));
+        const t=document.querySelector(`.merchant-item[data-id="${id}"]`);
+        if(t) t.classList.add('active');
+    }
+    function clearSidebarHighlight() {
+        document.querySelectorAll('.merchant-item').forEach(el=>el.classList.remove('active'));
+    }
+
+    // ============================================================
+    // 地图标记
+    // ============================================================
+    function addMarkers(data) {
+        data.forEach(merchant => {
+            const pos = [merchant.lng, merchant.lat];
+            const color = merchant.color || getColorByCategory(merchant.category);
+            const icon = merchant.category === '餐饮' ? '🍴' : merchant.category === '生活服务' ? '🛍️' : '🎮';
+            const content = `<div style="width:34px;height:34px;background:${color};border:3px solid white;border-radius:50%;box-shadow:0 2px 8px rgba(0,0,0,0.2);display:flex;align-items:center;justify-content:center;font-size:16px;color:white;cursor:pointer;">${icon}</div>`;
+            const marker = new AMap.Marker({
+                position: pos,
+                content: content,
+                offset: new AMap.Pixel(-17,-17),
+                map: map,
+                extData: merchant
+            });
+            marker.on('click', function(e) {
+                const d = e.target.getExtData();
+                showInfoWindow(d, e.target.getPosition());
+                highlightSidebar(d.id);
+            });
+            markerMap.set(merchant.id, marker);
+            allMarkers.push(marker);
+        });
+    }
+
+    function showInfoWindow(data, position) {
+        const content = `
+            <div style="padding:4px 2px;max-width:240px;">
+                <div style="font-weight:700;font-size:16px;color:#1a3e5e;">${data.name}</div>
+                <div style="font-size:13px;color:#3d546b;margin:4px 0;">${data.desc||''}</div>
+                <div style="font-size:12px;color:#7b8c9c;">📞 ${data.phone||''}</div>
+                <div style="display:inline-block;background:#d4e2f0;padding:0 10px;border-radius:40px;line-height:20px;font-size:11px;color:#1a3e5e;margin-top:4px;">${data.tag||''}</div>
+                <br><button onclick="navigateTo(${data.lng},${data.lat},'${data.name}')" style="margin-top:8px;background:#2b5a8c;border:none;color:white;padding:4px 18px;border-radius:40px;font-size:13px;cursor:pointer;">🚗 导航</button>
+            </div>
+        `;
+        infoWindow.setContent(content);
+        infoWindow.open(map, position);
+    }
+
+    function refreshMarkers() {
+        allMarkers.forEach(m=>m.setMap(null));
+        allMarkers = [];
+        markerMap.clear();
+        let data = merchants;
+        if (currentCategory !== 'all') data = merchants.filter(m=>m.category === currentCategory);
+        addMarkers(data);
+        renderSidebar(data);
+        if (map) map.setFitView();
+    }
+
+    // ============================================================
+    // 管理功能
+    // ============================================================
+    function openEdit(id) {
+        if (!isAdmin) { alert('请先验证管理员密码'); return; }
+        const merchant = merchants.find(m=>m.id===id);
+        if (!merchant) return;
+        currentEditId = id;
+        document.getElementById('modalTitle').textContent = '编辑商户';
+        document.getElementById('formName').value = merchant.name;
+        document.getElementById('formCategory').value = merchant.category;
+        document.getElementById('formTag').value = merchant.tag||'';
+        document.getElementById('formLng').value = merchant.lng;
+        document.getElementById('formLat').value = merchant.lat;
+        document.getElementById('formDesc').value = merchant.desc||'';
+        document.getElementById('formPhone').value = merchant.phone||'';
+        document.getElementById('modalDelete').style.display = 'inline-block';
+        document.getElementById('modalOverlay').classList.add('show');
+    }
+
+    function openAdd() {
+        if (!isAdmin) { alert('请先验证管理员密码'); return; }
+        currentEditId = null;
+        document.getElementById('modalTitle').textContent = '添加商户';
+        document.getElementById('formName').value = '';
+        document.getElementById('formCategory').value = '餐饮';
+        document.getElementById('formTag').value = '';
+        document.getElementById('formLng').value = '';
+        document.getElementById('formLat').value = '';
+        document.getElementById('formDesc').value = '';
+        document.getElementById('formPhone').value = '';
+        document.getElementById('modalDelete').style.display = 'none';
+        document.getElementById('modalOverlay').classList.add('show');
+    }
+
+    function closeModal() {
+        document.getElementById('modalOverlay').classList.remove('show');
+    }
+
+    function saveMerchant() {
+        if (!isAdmin) { alert('请先验证管理员密码'); return; }
+        const name = document.getElementById('formName').value.trim();
+        const category = document.getElementById('formCategory').value;
+        const tag = document.getElementById('formTag').value.trim();
+        const lng = parseFloat(document.getElementById('formLng').value);
+        const lat = parseFloat(document.getElementById('formLat').value);
+        const desc = document.getElementById('formDesc').value.trim();
+        const phone = document.getElementById('formPhone').value.trim();
+        if (!name || isNaN(lng) || isNaN(lat)) {
+            alert('请填写正确的名称和经纬度');
+            return;
+        }
+        const data = { name, category, tag, lng, lat, desc, phone, color: getColorByCategory(category) };
+        if (currentEditId) {
+            const index = merchants.findIndex(m => m.id === currentEditId);
+            if (index !== -1) {
+                merchants[index] = { ...merchants[index], ...data };
+            }
+        } else {
+            const maxId = merchants.reduce((max, m) => Math.max(max, m.id || 0), 0);
+            data.id = maxId + 1;
+            merchants.push(data);
+        }
+        saveData(merchants);
+        closeModal();
+        refreshMarkers();
+        showStatus('✅ 保存成功', 'success');
+    }
+
+    function deleteMerchant(id) {
+        if (!isAdmin) return;
+        if (!confirm('确定删除此商户吗？')) return;
+        merchants = merchants.filter(m => m.id !== id);
+        saveData(merchants);
+        refreshMarkers();
+        showStatus('✅ 删除成功', 'success');
+        if (currentEditId === id) closeModal();
+    }
+
+    // ============================================================
+    // 管理员验证
+    // ============================================================
+    function showAdminBox() {
+        document.getElementById('adminBox').classList.add('show');
+    }
+    function hideAdminBox() {
+        document.getElementById('adminBox').classList.remove('show');
+        document.getElementById('adminPwd').value = '';
+    }
+    function verifyAdmin() {
+        const pwd = document.getElementById('adminPwd').value;
+        if (pwd === ADMIN_PASSWORD) {
+            isAdmin = true;
+            hideAdminBox();
+            document.getElementById('manageBtn').textContent = '⚙️ 管理 (已授权)';
+            document.getElementById('manageBtn').style.background = 'rgba(76,175,80,0.4)';
+            showStatus('✅ 管理员验证通过', 'success');
+            refreshMarkers();
+        } else {
+            alert('密码错误');
+            document.getElementById('adminPwd').value = '';
+        }
+    }
+
+    // ============================================================
+    // 搜索附近
+    // ============================================================
+    function searchNearby() {
+        const keyword = document.getElementById('searchInput').value.trim();
+        if (!keyword) { alert('请输入搜索关键词'); return; }
+        if (!map) return;
+        let center = CENTER;
+        if (userMarker) {
+            const pos = userMarker.getPosition();
+            center = [pos.getLng(), pos.getLat()];
+        }
+        searchMarkers.forEach(m=>m.setMap(null));
+        searchMarkers = [];
+        if (searchInfoWindow) { searchInfoWindow.close(); }
+
+        AMap.plugin(['AMap.PlaceSearch'], function() {
+            const placeSearch = new AMap.PlaceSearch({
+                type: '餐饮|生活服务|休闲娱乐|购物|学校|医院',
+                pageSize: 20,
+                pageIndex: 1,
+                city: '',
+                citylimit: false
+            });
+            placeSearch.searchNearBy(keyword, center, 2000, function(status, result) {
+                if (status === 'complete' && result.poiList) {
+                    const pois = result.poiList.pois;
+                    if (pois.length === 0) { alert('未找到相关结果'); return; }
+                    pois.forEach(function(poi) {
+                        const pos = [poi.location.getLng(), poi.location.getLat()];
+                        const content = `<div style="width:30px;height:30px;background:#9c27b0;border:3px solid white;border-radius:50%;box-shadow:0 2px 8px rgba(0,0,0,0.2);display:flex;align-items:center;justify-content:center;font-size:14px;color:white;cursor:pointer;">🔍</div>`;
+                        const marker = new AMap.Marker({
+                            position: pos,
+                            content: content,
+                            offset: new AMap.Pixel(-15,-15),
+                            map: map,
+                            extData: { name: poi.name, address: poi.address, phone: poi.tel || '暂无', lng: pos[0], lat: pos[1] }
+                        });
+                        marker.on('click', function(e) {
+                            const d = e.target.getExtData();
+                            const contentHtml = `
+                                <div style="padding:4px 2px;max-width:240px;">
+                                    <div style="font-weight:700;font-size:16px;color:#1a3e5e;">${d.name}</div>
+                                    <div style="font-size:13px;color:#3d546b;margin:4px 0;">${d.address}</div>
+                                    <div style="font-size:12px;color:#7b8c9c;">📞 ${d.phone}</div>
+                                    <br><button onclick="navigateTo(${d.lng},${d.lat},'${d.name}')" style="margin-top:8px;background:#2b5a8c;border:none;color:white;padding:4px 18px;border-radius:40px;font-size:13px;cursor:pointer;">🚗 导航</button>
+                                </div>
+                            `;
+                            if (!searchInfoWindow) {
+                                searchInfoWindow = new AMap.InfoWindow({ offset: new AMap.Pixel(0,-30) });
+                            }
+                            searchInfoWindow.setContent(contentHtml);
+                            searchInfoWindow.open(map, e.target.getPosition());
+                        });
+                        searchMarkers.push(marker);
+                    });
+                    map.setFitView(searchMarkers);
+                } else {
+                    alert('搜索失败，请重试');
+                }
+            });
+        });
+    }
+
+    function clearSearchResults() {
+        searchMarkers.forEach(m=>m.setMap(null));
+        searchMarkers = [];
+        if (searchInfoWindow) { searchInfoWindow.close(); }
+    }
+
+    // ============================================================
+    // 定位功能
+    // ============================================================
+    function doLocation() {
+        if (!geolocationControl) {
+            alert('定位功能尚未准备好');
+            return;
+        }
+        const btn = document.getElementById('locateBtn');
+        btn.textContent = '⏳ 定位中...';
+        geolocationControl.getCurrentPosition();
+    }
+
+    function setUserPosition(position, accuracy) {
+        if (userMarker) { userMarker.setMap(null); if (userMarker._label) userMarker._label.setMap(null); }
+        if (userCircle) { userCircle.setMap(null); }
+        const content = `<div style="width:20px;height:20px;background:#4285f4;border:3px solid white;border-radius:50%;box-shadow:0 0 0 6px rgba(66,133,244,0.3);"></div>`;
+        userMarker = new AMap.Marker({
+            position: position,
+            content: content,
+            offset: new AMap.Pixel(-10,-10),
+            map: map
+        });
+        const label = new AMap.Marker({
+            position: [position[0], position[1]-0.0003],
+            content: '<div style="color:#1a3e5e;font-size:12px;font-weight:600;text-shadow:0 0 4px white;">我的位置</div>',
+            offset: new AMap.Pixel(-20,0),
+            map: map
+        });
+        userMarker._label = label;
+        if (accuracy && accuracy>0) {
+            userCircle = new AMap.Circle({
+                center: position,
+                radius: accuracy,
+                strokeColor: '#4285f4',
+                strokeOpacity:0.4,
+                strokeWeight:2,
+                fillColor: '#4285f4',
+                fillOpacity:0.15,
+                map: map
+            });
+        }
+        map.setCenter(position);
+        map.setZoom(17);
+    }
+
+    // ============================================================
+    // 初始化地图
+    // ============================================================
+    function initMap() {
+        map = new AMap.Map('mapContainer', {
+            zoom: 16,
+            center: CENTER,
+            mapStyle: 'amap://styles/whitesmoke',
+            viewMode: '2D'
+        });
+        infoWindow = new AMap.InfoWindow({ offset: new AMap.Pixel(0,-30) });
+
+        AMap.plugin(['AMap.Scale','AMap.ToolBar','AMap.Geolocation'], function() {
+            map.addControl(new AMap.Scale());
+            map.addControl(new AMap.ToolBar({ position: 'RT' }));
+
+            geolocationControl = new AMap.Geolocation({
+                enableHighAccuracy: true,
+                timeout: 15000,
+                maximumAge: 0,
+                zoomToAccuracy: true,
+                buttonPosition: 'RB',
+                buttonOffset: new AMap.Pixel(10,20),
+                showMarker: false,
+                showCircle: true,
+                panToLocation: true
+            });
+            map.addControl(geolocationControl);
+
+            geolocationControl.on('complete', function(data) {
+                const pos = [data.position.getLng(), data.position.getLat()];
+                const accuracy = data.accuracy || 0;
+                setUserPosition(pos, accuracy);
+                document.getElementById('locateBtn').textContent = accuracy > 0 ? `📍 ${accuracy.toFixed(0)}m` : '📍 已定位';
+                setTimeout(() => { document.getElementById('locateBtn').textContent = '📍 定位'; }, 5000);
+            });
+            geolocationControl.on('error', function() {
+                document.getElementById('locateBtn').textContent = '📍 失败';
+                setTimeout(() => { document.getElementById('locateBtn').textContent = '📍 定位'; }, 3000);
+            });
+
+            document.getElementById('locateBtn').addEventListener('click', doLocation);
+
+            if (navigator.permissions) {
+                navigator.permissions.query({ name: 'geolocation' }).then(function(result) {
+                    if (result.state === 'granted') {
+                        setTimeout(doLocation, 1000);
+                    }
+                }).catch(function() {
+                    setTimeout(doLocation, 1000);
+                });
+            } else {
+                setTimeout(doLocation, 1000);
+            }
+        });
+
+        map.on('click', function() {
+            infoWindow.close();
+            clearSidebarHighlight();
+        });
+
+        refreshMarkers();
+        setTimeout(() => { map.setFitView(); }, 500);
+    }
+
+    // ============================================================
+    // 页面加载
+    // ============================================================
+    window.onload = function() {
+        showStatus('⏳ 加载数据...', '');
+        // 加载高德地图
+        const script = document.createElement('script');
+        let url = `https://webapi.amap.com/maps?v=2.0&key=${MAP_KEY}&callback=initMap&plugin=AMap.Geolocation,AMap.PlaceSearch`;
+        script.src = url;
+        script.async = true;
+        document.body.appendChild(script);
+
+        // 事件绑定
+        document.getElementById('manageBtn').addEventListener('click', function() {
+            if (isAdmin) {
+                openAdd();
+            } else {
+                showAdminBox();
+            }
+        });
+
+        document.getElementById('adminPwdBtn').addEventListener('click', verifyAdmin);
+        document.getElementById('adminPwd').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') verifyAdmin();
+        });
+        document.getElementById('adminCancelBtn').addEventListener('click', hideAdminBox);
+
+        document.getElementById('modalCancel').addEventListener('click', closeModal);
+        document.getElementById('modalSave').addEventListener('click', saveMerchant);
+        document.getElementById('modalDelete').addEventListener('click', function() {
+            if (currentEditId) deleteMerchant(currentEditId);
+        });
+        document.getElementById('modalOverlay').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+
+        document.getElementById('searchBtn').addEventListener('click', searchNearby);
+        document.getElementById('clearSearchBtn').addEventListener('click', function() {
+            clearSearchResults();
+            document.getElementById('searchInput').value = '';
+        });
+        document.getElementById('searchInput').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') searchNearby();
+        });
+
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+                this.classList.add('active');
+                currentCategory = this.dataset.category;
+                refreshMarkers();
+                if (infoWindow) infoWindow.close();
+                clearSidebarHighlight();
+            });
+        });
+    };
+</script>
+</body>
+</html>
